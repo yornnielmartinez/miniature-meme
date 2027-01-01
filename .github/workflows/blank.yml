@@ -258,6 +258,8 @@ jobs:
           sudo cp "$GITHUB_WORKSPACE/controller/index.html" /var/www/html/controller/index.html
           sudo mkdir -p /var/www/html/gaming
           sudo cp "$GITHUB_WORKSPACE/gaming/index.html" /var/www/html/gaming/index.html
+          sudo mkdir -p /var/www/html/core
+          sudo cp -a /usr/share/novnc/core/. /var/www/html/core/
           sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
           server {
             listen 127.0.0.1:8081;
@@ -275,6 +277,15 @@ jobs:
               alias /var/www/html/gaming/;
               index index.html;
               add_header Cache-Control "no-store";
+            }
+
+            location /websockify {
+              proxy_pass http://127.0.0.1:6080/websockify;
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_read_timeout 3600s;
+              proxy_buffering off;
             }
 
             location /controller-ws/ {
