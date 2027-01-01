@@ -1,6 +1,5 @@
 name: maquinaV8-Windows7
 
-
 'on':
   workflow_dispatch:
     inputs:
@@ -34,3 +33,287 @@ jobs:
   windows7:
     name: Windows 7 Professional x64
     runs-on: ubuntu-latest
+    timeout-minutes: 358
+
+    steps:
+      - name: "00 - Validar configuración y preparar directorios"
+        shell: bash
+        env:
+          ISO_URL: ${{ secrets.WINDOWS_ISO_URL }}
+          ISO_SHA256: ${{ secrets.WINDOWS_ISO_SHA256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$BASE" "$BASE/logs" "$BASE/art"
+          if [[ -z "${ISO_URL:-}" || -z "${ISO_SHA256:-}" ]]; then
+            echo "Faltan los secretos WINDOWS_ISO_URL y/o WINDOWS_ISO_SHA256." >&2
+            exit 1
+          fi
+          case "$ISO_URL" in https://*) ;; *) echo "WINDOWS_ISO_URL debe comenzar por https://" >&2; exit 1 ;; esac
+          if [[ ! "$ISO_SHA256" =~ ^[A-Fa-f0-9]{64}$ ]]; then
+            echo "WINDOWS_ISO_SHA256 debe contener exactamente 64 caracteres hexadecimales." >&2
+            exit 1
+          fi
+          echo "Configuración privada detectada; la URL y el hash no se imprimirán."
+
+      - name: "01 - Instalar QEMU, noVNC, Nginx y herramientas"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            qemu-system-x86 qemu-utils novnc websockify nginx apache2-utils \
+            curl ca-certificates xorriso p7zip-full jq pciutils usbutils \
+            openssl file
+          qemu-system-x86_64 --version | tee "$BASE/art/qemu-version.txt"
+          websockify --version 2>&1 | tee "$BASE/art/websockify-version.txt" || true
+          nginx -v 2>&1 | tee "$BASE/art/nginx-version.txt"
+
+      - name: "02 - Descargar ISO privada y verificar integridad"
+        shell: bash
+        env:
+          ISO_URL: ${{ secrets.WINDOWS_ISO_URL }}
+          ISO_SHA256: ${{ secrets.WINDOWS_ISO_SHA256 }}
+        run: |
+          set -euo pipefail
+          ISO="$BASE/windows7.iso"
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 30 --max-time 1800 "$ISO_URL" -o "$ISO"
+          test -s "$ISO"
+          SIZE=$(stat -c '%s' "$ISO")
+          if (( SIZE < 700000000 || SIZE > 9000000000 )); then
+            echo "Tamaño inesperado para una ISO de Windows (bytes: $SIZE)." >&2
+            exit 1
+          fi
+          printf '%s  %s\n' "$ISO_SHA256" "$ISO" | sha256sum --check --status || {
+            echo "ERROR: el SHA-256 no coincide. No se iniciará esta ISO." >&2
+            exit 1
+          }
+          file "$ISO" | tee "$BASE/art/iso-file.txt"
+          7z l "$ISO" > "$BASE/art/iso-listing.txt"
+          grep -qi 'bootmgr' "$BASE/art/iso-listing.txt" || {
+            echo "No se encontró bootmgr en la ISO. Comprueba que sea un medio de instalación de Windows." >&2
+            exit 1
+          }
+          echo "ISO descargada y hash verificado; tamaño: $SIZE bytes." | tee "$BASE/art/iso-validation.txt"
+
+      - name: "03 - Crear disco virtual y seleccionar aceleración"
+        shell: bash
+        env:
+          DISK_GB: ${{ inputs.disco_gb }}
+        run: |
+          set -euo pipefail
+          GB="${DISK_GB:-40}"
+          [[ "$GB" =~ ^[0-9]+$ ]] || GB=40
+          (( GB < 20 )) && GB=20
+          (( GB > 60 )) && GB=60
+          qemu-img create -f qcow2 "$BASE/windows7.qcow2" "${GB}G"
+          qemu-img info "$BASE/windows7.qcow2" | tee "$BASE/art/disk-info.txt"
+          if [[ -e /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            echo "KVM=on" >> "$GITHUB_ENV"
+            echo "Aceleración KVM disponible." | tee "$BASE/art/virtualization.txt"
+          else
+            echo "KVM=off" >> "$GITHUB_ENV"
+            echo "KVM no disponible: QEMU usará emulación TCG; el rendimiento puede ser muy bajo." | tee "$BASE/art/virtualization.txt"
+          fi
+          lscpu > "$BASE/art/host-cpu.txt"
+          free -h > "$BASE/art/host-memory.txt"
+
+      - name: "04 - Configurar acceso web protegido"
+        shell: bash
+        env:
+          ACCESS_PASSWORD_SECRET: ${{ secrets.ACCESS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          PW="${ACCESS_PASSWORD_SECRET:-}"
+          if [[ -z "$PW" ]]; then
+            PW=$(openssl rand -hex 16)
+          fi
+          if (( ${#PW} < 12 )); then
+            echo "ACCESS_PASSWORD debe tener al menos 12 caracteres." >&2
+            exit 1
+          fi
+          printf '%s:%s\n' "$ACCESS_USER" "$(openssl passwd -apr1 "$PW")" | sudo tee /etc/nginx/.htpasswd >/dev/null
+          sudo chmod 640 /etc/nginx/.htpasswd
+          sudo chown root:www-data /etc/nginx/.htpasswd
+          sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
+          server {
+            listen 127.0.0.1:8081;
+            server_name _;
+            client_max_body_size 20m;
+            auth_basic "maquinaV8 Windows 7";
+            auth_basic_user_file /etc/nginx/.htpasswd;
+            location / {
+              proxy_pass http://127.0.0.1:6080;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_read_timeout 3600s;
+              proxy_buffering off;
+            }
+          }
+          NGINX
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo ln -sfn /etc/nginx/sites-available/maquinaV8 /etc/nginx/sites-enabled/maquinaV8
+          sudo nginx -t
+          sudo systemctl restart nginx
+          printf '%s' "$PW" > "$BASE/access-password.txt"
+          chmod 600 "$BASE/access-password.txt"
+
+      - name: "05 - Iniciar Windows 7 en QEMU"
+        id: vm
+        shell: bash
+        env:
+          RAM_GB: ${{ inputs.memoria_gb }}
+        run: |
+          set -euo pipefail
+          RAM="${RAM_GB:-4}"
+          [[ "$RAM" =~ ^[0-9]+$ ]] || RAM=4
+          (( RAM < 2 )) && RAM=2
+          (( RAM > 4 )) && RAM=4
+          RAM_MB=$((RAM * 1024))
+          KVM_ARGS=()
+          if [[ "$KVM" == "on" ]]; then
+            KVM_ARGS=(-enable-kvm -cpu host)
+          else
+            KVM_ARGS=(-accel tcg,thread=multi -cpu qemu64)
+          fi
+          nohup qemu-system-x86_64 \
+            "${KVM_ARGS[@]}" \
+            -machine pc \
+            -m "$RAM_MB" -smp 2 \
+            -vga std -display none \
+            -device e1000,netdev=net0 -netdev user,id=net0 \
+            -drive file="$BASE/windows7.qcow2",format=qcow2,if=ide,cache=writeback \
+            -drive file="$BASE/windows7.iso",media=cdrom,readonly=on,if=ide,index=2 \
+            -boot order=d,menu=on \
+            -rtc base=localtime \
+            -vnc 127.0.0.1:1 \
+            > "$BASE/logs/qemu.log" 2>&1 &
+          echo $! > "$BASE/qemu.pid"
+          sleep 8
+          if ! kill -0 "$(cat "$BASE/qemu.pid")" 2>/dev/null; then
+            cat "$BASE/logs/qemu.log"
+            exit 1
+          fi
+          echo "QEMU iniciado; VNC limitado a localhost:5901." | tee "$BASE/art/vm-status.txt"
+
+      - name: "06 - Iniciar noVNC, Nginx y túnel HTTPS"
+        id: remote
+        shell: bash
+        env:
+          ACCESS_PASSWORD_SECRET: ${{ secrets.ACCESS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          NOVNC_DIR=/usr/share/novnc
+          [[ -d "$NOVNC_DIR" ]] || { echo "No se encontró /usr/share/novnc"; exit 1; }
+          nohup websockify --web="$NOVNC_DIR" 127.0.0.1:6080 127.0.0.1:5901 > "$BASE/logs/websockify.log" 2>&1 &
+          echo $! > "$BASE/websockify.pid"
+          for i in $(seq 1 40); do
+            curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null 2>&1 && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null
+          sudo curl -fsSL --retry 3 -o /usr/local/bin/cloudflared \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          sudo chmod +x /usr/local/bin/cloudflared
+          cloudflared --version | tee "$BASE/art/cloudflared-version.txt"
+          nohup cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8081 > "$BASE/logs/cloudflared.log" 2>&1 &
+          echo $! > "$BASE/cloudflared.pid"
+          URL=""
+          for i in $(seq 1 90); do
+            URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$BASE/logs/cloudflared.log" | head -1 || true)
+            [[ -n "$URL" ]] && break
+            sleep 1
+          done
+          if [[ -z "$URL" ]]; then
+            tail -80 "$BASE/logs/cloudflared.log"
+            exit 1
+          fi
+          echo "$URL" > "$BASE/url.txt"
+          echo "PUBLIC_URL=$URL" >> "$GITHUB_OUTPUT"
+          {
+            echo "## maquinaV8 - Windows 7 Professional x64"
+            echo ""
+            echo "- **Escritorio remoto:** ${URL}/vnc.html?autoconnect=true&resize=scale"
+            echo "- **Usuario web:** ${ACCESS_USER}"
+            if [[ -n "${ACCESS_PASSWORD_SECRET:-}" ]]; then
+              echo "- **Contraseña:** la configurada en el secreto ACCESS_PASSWORD"
+            else
+              echo "- **Contraseña:** se muestra en el paso 07 de los logs de esta ejecución"
+            fi
+            echo "- **Resolución inicial:** ${DISPLAY_WIDTH}x${DISPLAY_HEIGHT} (modo VGA virtual; la resolución real depende del invitado)"
+            echo "- **Instalación:** completa Windows Setup desde el navegador y selecciona el disco virtual sin asignar."
+            echo "- **Aviso:** la VM y el disco se eliminan al terminar el job."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "07 - Mostrar credenciales de acceso"
+        shell: bash
+        env:
+          ACCESS_PASSWORD_SECRET: ${{ secrets.ACCESS_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "URL: $(cat "$BASE/url.txt")/vnc.html?autoconnect=true&resize=scale"
+          echo "Usuario: $ACCESS_USER"
+          if [[ -n "${ACCESS_PASSWORD_SECRET:-}" ]]; then
+            echo "Contraseña: usa el secreto ACCESS_PASSWORD configurado por ti."
+          else
+            echo "Contraseña generada para esta ejecución: $(cat "$BASE/access-password.txt")"
+          fi
+          echo "La autenticación HTTP protege la página y el WebSocket. No compartas estas credenciales."
+
+      - name: "08 - Diagnóstico de Windows VM y servicios"
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          {
+            echo "===== QEMU ====="; pgrep -af qemu-system || true
+            echo; echo "===== VNC localhost ====="; timeout 3 bash -c '</dev/tcp/127.0.0.1/5901' && echo OPEN || echo CLOSED
+            echo; echo "===== noVNC ====="; curl -sS -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:6080/vnc.html
+            echo; echo "===== Nginx (401 esperado sin autenticación) ====="; curl -sS -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8081/
+            echo; echo "===== Procesos ====="; ps aux | grep -E 'qemu|websockify|cloudflared|nginx' | grep -v grep
+            echo; echo "===== Espacio ====="; df -h
+            echo; echo "===== Logs QEMU ====="; tail -100 "$BASE/logs/qemu.log" 2>/dev/null || true
+            echo; echo "===== Logs websockify ====="; tail -50 "$BASE/logs/websockify.log" 2>/dev/null || true
+            echo; echo "===== Logs cloudflared ====="; tail -50 "$BASE/logs/cloudflared.log" 2>/dev/null || true
+          } > "$BASE/art/diagnostico.txt" 2>&1
+
+      - name: "09 - Mantener la sesión activa"
+        if: ${{ !cancelled() && steps.vm.outcome == 'success' && steps.remote.outcome == 'success' }}
+        shell: bash
+        env:
+          DURACION: ${{ inputs.duracion_minutos }}
+        run: |
+          set -euo pipefail
+          MINS="${DURACION:-300}"
+          [[ "$MINS" =~ ^[0-9]+$ ]] || MINS=300
+          (( MINS < 1 )) && MINS=1
+          (( MINS > 350 )) && MINS=350
+          END=$(( $(date +%s) + MINS * 60 ))
+          echo "Sesión activa. Para apagar antes: Actions > ejecución > Cancel workflow."
+          while (( $(date +%s) < END )); do
+            sleep 20
+            kill -0 "$(cat "$BASE/qemu.pid")" 2>/dev/null || {
+              echo "QEMU se detuvo."
+              tail -80 "$BASE/logs/qemu.log"
+              exit 1
+            }
+            kill -0 "$(cat "$BASE/cloudflared.pid")" 2>/dev/null || {
+              echo "Cloudflare Tunnel se detuvo."
+              exit 1
+            }
+          done
+          echo "Duración completada. La VM efímera se apagará al terminar el job."
+
+      - name: "10 - Subir diagnósticos (sin ISO ni contraseñas)"
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: maquinaV8-windows7-diagnostico
+          path: |
+            /tmp/maquinaV8/art/**
+            /tmp/maquinaV8/logs/**
+          if-no-files-found: ignore
+          retention-days: 7
