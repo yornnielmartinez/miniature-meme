@@ -1,0 +1,27 @@
+GAMESTREAM CENTER - AGENTE WINDOWS 7
+
+REQUISITOS
+- Windows 7 SP1 x64.
+- Python 3.8 x64 compatible con Windows 7.
+- FFmpeg compilado para Windows 7 con gdigrab habilitado.
+- Acceso de red al tunel WSS.
+- Dependencias Python websockets 12.0 y psutil 5.9.8.
+
+PREPARACION
+1. Copia la carpeta GameStream de la unidad OPTIOS_TOOLS a C:\GameStream.
+2. Edita games.json. Para cada juego configura id, name, window_title, process_name, executable y working_directory.
+3. Instala FFmpeg compatible con Windows 7.
+4. Abre CMD y configura GAMESTREAM_FFMPEG con la ruta a ffmpeg.exe si no esta en C:\ffmpeg\bin.
+5. Abre INICIAR-GAMESTREAM.cmd.
+6. Introduce el token GAMESTREAM_TOKEN y la direccion WSS que termina en /stream/guest.
+
+VISOR
+Abre la direccion HTTPS que aparece en GitHub Actions y entra en /gamestream/.
+Introduce el mismo token. La pagina usara /stream/viewer.
+
+NOTAS
+- Esta primera version usa JPEG sobre WebSocket para validar el recorrido. No es el streaming final H.264/WebRTC y no tiene audio.
+- gdigrab puede fallar con juegos DirectX exclusivos, aceleracion grafica o ventanas minimizadas.
+- El cursor se mueve dentro de la ventana capturada. No es un dispositivo USB passthrough real.
+- No publiques el token, no lo guardes en Git ni lo compartas en capturas.
+- El runner de GitHub Actions es temporal y puede no ofrecer GPU fisica.

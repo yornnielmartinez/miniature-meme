@@ -103,9 +103,13 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/controller" \
                    "$GITHUB_WORKSPACE/gaming" \
-                   "$GITHUB_WORKSPACE/guest-tools"
+                   "$GITHUB_WORKSPACE/guest-tools" \
+                   "$GITHUB_WORKSPACE/guest-tools/GameStream" \
+                   "$GITHUB_WORKSPACE/gamestream/host" \
+                   "$GITHUB_WORKSPACE/gamestream/guest" \
+                   "$GITHUB_WORKSPACE/gamestream/web"
 
-          RAW="https://raw.githubusercontent.com/yornnielmartinez/miniature-meme/main"
+          RAW="https://raw.githubusercontent.com/yornnielmartinez/miniature-meme/gamestream-foundation"
 
           download() {
             local source="$1"
@@ -122,8 +126,19 @@ jobs:
           download "gaming/index.html" "gaming/index.html"
           download "guest-tools/OptiOS-Gaming-Input.cmd" "guest-tools/OptiOS-Gaming-Input.cmd"
           download "guest-tools/LEEME.txt" "guest-tools/LEEME.txt"
+          download "gamestream/host/bridge.py" "gamestream/host/bridge.py"
+          download "gamestream/guest/agent.py" "gamestream/guest/agent.py"
+          download "gamestream/guest/games.json" "gamestream/guest/games.json"
+          download "gamestream/guest/INICIAR-GAMESTREAM.cmd" "gamestream/guest/INICIAR-GAMESTREAM.cmd"
+          download "gamestream/guest/LEEME-WINDOWS.txt" "gamestream/guest/LEEME-WINDOWS.txt"
+          download "gamestream/web/index.html" "gamestream/web/index.html"
+          download "gamestream/README.md" "gamestream/README.md"
+          cp "$GITHUB_WORKSPACE/gamestream/guest/agent.py" "$GITHUB_WORKSPACE/guest-tools/GameStream/agent.py"
+          cp "$GITHUB_WORKSPACE/gamestream/guest/games.json" "$GITHUB_WORKSPACE/guest-tools/GameStream/games.json"
+          cp "$GITHUB_WORKSPACE/gamestream/guest/INICIAR-GAMESTREAM.cmd" "$GITHUB_WORKSPACE/guest-tools/GameStream/INICIAR-GAMESTREAM.cmd"
+          cp "$GITHUB_WORKSPACE/gamestream/guest/LEEME-WINDOWS.txt" "$GITHUB_WORKSPACE/guest-tools/GameStream/LEEME.txt"
 
-          python3 -m py_compile "$GITHUB_WORKSPACE/controller/server.py"
+          python3 -m py_compile "$GITHUB_WORKSPACE/controller/server.py" "$GITHUB_WORKSPACE/gamestream/host/bridge.py" "$GITHUB_WORKSPACE/gamestream/guest/agent.py"
           echo "Archivos del proyecto descargados y verificados." \
             | tee "$BASE/art/project-assets.txt"
 
@@ -234,10 +249,17 @@ jobs:
         shell: bash
         env:
           ACCESS_PASSWORD_SECRET: ${{ secrets.ACCESS_PASSWORD }}
+          GAMESTREAM_TOKEN: ${{ secrets.GAMESTREAM_TOKEN }}
         run: |
           set -euo pipefail
 
           PW="${ACCESS_PASSWORD_SECRET:-}"
+          GST="${GAMESTREAM_TOKEN:-}"
+          if [[ -z "$GST" || ${#GST} -lt 24 ]]; then
+            echo "::error::Configura el secreto GAMESTREAM_TOKEN con al menos 24 caracteres."
+            exit 1
+          fi
+          echo "GAMESTREAM_TOKEN=$GST" >> "$GITHUB_ENV"
 
           if [[ -z "$PW" ]]; then
             PW=$(openssl rand -hex 16)
@@ -286,6 +308,8 @@ jobs:
           sudo cp "$GITHUB_WORKSPACE/controller/index.html" /var/www/html/controller/index.html
           sudo mkdir -p /var/www/html/gaming
           sudo cp "$GITHUB_WORKSPACE/gaming/index.html" /var/www/html/gaming/index.html
+          sudo mkdir -p /var/www/html/gamestream
+          sudo cp "$GITHUB_WORKSPACE/gamestream/web/index.html" /var/www/html/gamestream/index.html
           sudo mkdir -p /var/www/html/core
           sudo cp -a /usr/share/novnc/core/. /var/www/html/core/
           sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
@@ -294,6 +318,22 @@ jobs:
             server_name _;
             auth_basic "maquinaV8";
             auth_basic_user_file /etc/nginx/.htpasswd;
+
+            location /gamestream/ {
+              alias /var/www/html/gamestream/;
+              index index.html;
+              add_header Cache-Control "no-store";
+            }
+
+            location /stream/ {
+              auth_basic off;
+              proxy_pass http://127.0.0.1:8767/;
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_read_timeout 3600s;
+              proxy_buffering off;
+            }
 
             location /controller/ {
               alias /var/www/html/controller/;
@@ -406,11 +446,15 @@ jobs:
 
           echo "QEMU iniciado correctamente."
 
-          "$BASE/venv/bin/pip" install --disable-pip-version-check "websockets==12.0"
+          "$BASE/venv/bin/pip" install --disable-pip-version-check "websockets==12.0" "psutil==5.9.8"
 
           nohup "$BASE/venv/bin/python" "$GITHUB_WORKSPACE/controller/server.py" \
             > "$BASE/logs/controller.log" 2>&1 &
           echo $! > "$BASE/controller.pid"
+
+          nohup env GAMESTREAM_TOKEN="$GAMESTREAM_TOKEN" "$BASE/venv/bin/python" "$GITHUB_WORKSPACE/gamestream/host/bridge.py" \
+            > "$BASE/logs/gamestream-bridge.log" 2>&1 &
+          echo $! > "$BASE/gamestream-bridge.pid"
 
           CONTROLLER_READY=0
           for i in $(seq 1 30); do
@@ -505,6 +549,10 @@ jobs:
           {
             echo "## OptiOS 7 x64 V1.6"
             echo ""
+            echo "- **GameStream Center:** ${URL}/gamestream/"
+            echo "- **GameStream WebSocket:** ${URL/https:/wss:}/stream/viewer"
+            echo "- **GameStream token:** configurado en el secreto GAMESTREAM_TOKEN (no se imprime)."
+            echo "- **Agente Windows:** unidad OPTIOS_TOOLS > GameStream > INICIAR-GAMESTREAM.cmd."
             echo "- **Panel Gaming:** ${URL}/gaming/"
             echo "- **Escritorio noVNC directo:** ${URL}/vnc.html?autoconnect=true&resize=scale"
             echo "- **Mando móvil:** ${URL}/controller/"
@@ -522,6 +570,9 @@ jobs:
           echo "======================================"
           echo "OPTiOS 7 x64 V1.6"
           echo "======================================"
+          echo "GameStream Center: $(cat "$BASE/url.txt")/gamestream/"\n          echo "GameStream WebSocket: $(cat "$BASE/url.txt" | sed "s#^https:#wss:#")/stream/viewer"\n          echo "Agente Windows: unidad OPTIOS_TOOLS > GameStream (requiere Python 3.8 y FFmpeg instalados)."\n          echo "GameStream Center: $(cat "$BASE/url.txt")/gamestream/"
+          echo "GameStream WebSocket: $(cat "$BASE/url.txt" | sed "s#^https:#wss:#")/stream/viewer"
+          echo "Agente Windows: unidad OPTIOS_TOOLS > GameStream"
           echo "Panel Gaming:"
           echo "$(cat "$BASE/url.txt")/gaming/"
           echo "URL escritorio:"
@@ -571,6 +622,8 @@ jobs:
             tail -50 "$BASE/logs/websockify.log" 2>/dev/null || true
 
             echo "===== CLOUDFLARE LOG ====="
+            echo "===== GAMESTREAM BRIDGE LOG ====="\n            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true\n            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true\n            echo "===== GAMESTREAM BRIDGE LOG ====="
+            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true
             echo "===== CONTROLLER LOG ====="
             tail -80 "$BASE/logs/controller.log" 2>/dev/null || true
 

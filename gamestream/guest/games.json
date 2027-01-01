@@ -1,0 +1,12 @@
+{
+  "games": [
+    {
+      "id": "mi-juego",
+      "name": "Mi juego",
+      "window_title": "ESCRIBE PARTE DEL TITULO DE LA VENTANA",
+      "process_name": "juego.exe",
+      "executable": "C:\\Games\\MiJuego\\juego.exe",
+      "working_directory": "C:\\Games\\MiJuego"
+    }
+  ]
+}

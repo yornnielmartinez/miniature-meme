@@ -1,0 +1,50 @@
+name: GameStream Center Android APK (fixed checkout)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [gamestream-foundation]
+    paths:
+      - "android/**"
+      - ".github/workflows/gamestream-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive (without Git checkout)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gamestream-source"
+          curl --fail --location --retry 4 --retry-delay 2 \
+            "https://codeload.github.com/yornnielmartinez/miniature-meme/zip/refs/heads/gamestream-foundation" \
+            -o "$RUNNER_TEMP/gamestream-source.zip"
+          unzip -q "$RUNNER_TEMP/gamestream-source.zip" -d "$RUNNER_TEMP/gamestream-source"
+          SOURCE_DIR="$RUNNER_TEMP/gamestream-source/miniature-meme-gamestream-foundation"
+          test -d "$SOURCE_DIR/android"
+          cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: GameStream-Center-Android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
