@@ -15,10 +15,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          ref: gamestream-foundation
+      - name: Download source archive (without Git checkout)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/gamestream-source"
+          curl --fail --location --retry 4 --retry-delay 2 \
+            "https://codeload.github.com/yornnielmartinez/miniature-meme/zip/refs/heads/gamestream-foundation" \
+            -o "$RUNNER_TEMP/gamestream-source.zip"
+          unzip -q "$RUNNER_TEMP/gamestream-source.zip" -d "$RUNNER_TEMP/gamestream-source"
+          SOURCE_DIR="$RUNNER_TEMP/gamestream-source/miniature-meme-gamestream-foundation"
+          test -d "$SOURCE_DIR/android"
+          cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
       - name: Set up JDK
         uses: actions/setup-java@v5
         with:
