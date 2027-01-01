@@ -326,7 +326,10 @@ jobs:
             -qmp tcp:127.0.0.1:4444,server=on,wait=off \
             -machine pc \
             -m "$RAM_MB" \
-            -smp 2 \
+            -smp 2,sockets=1,cores=2,threads=1 \
+            -usb \
+            -device usb-tablet \
+            -device usb-kbd \
             -vga std \
             -display none \
             -device e1000,netdev=net0 \
@@ -357,7 +360,10 @@ jobs:
 
           CONTROLLER_READY=0
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8081/controller/ >/dev/null 2>&1; then
+            HTTP_CODE=$(curl -sS -o /dev/null -w '%{http_code}' \
+              http://127.0.0.1:8081/controller/ || true)
+            # 401 is expected here because Nginx protects the page with Basic Auth.
+            if [[ "$HTTP_CODE" == "401" || "$HTTP_CODE" == "200" ]]; then
               CONTROLLER_READY=1
               break
             fi
