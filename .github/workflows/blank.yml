@@ -126,11 +126,13 @@ jobs:
           download "gamestream/guest/agent.py" "gamestream/guest/agent.py"
           download "gamestream/guest/games.json" "gamestream/guest/games.json"
           download "gamestream/guest/INICIAR-GAMESTREAM.cmd" "gamestream/guest/INICIAR-GAMESTREAM.cmd"
+          download "gamestream/guest/LEEME-WINDOWS.txt" "gamestream/guest/LEEME-WINDOWS.txt"
           download "gamestream/web/index.html" "gamestream/web/index.html"
+          download "gamestream/README.md" "gamestream/README.md"
           cp "$GITHUB_WORKSPACE/gamestream/guest/agent.py" "$GITHUB_WORKSPACE/guest-tools/GameStream/agent.py"
           cp "$GITHUB_WORKSPACE/gamestream/guest/games.json" "$GITHUB_WORKSPACE/guest-tools/GameStream/games.json"
           cp "$GITHUB_WORKSPACE/gamestream/guest/INICIAR-GAMESTREAM.cmd" "$GITHUB_WORKSPACE/guest-tools/GameStream/INICIAR-GAMESTREAM.cmd"
-          cp "$GITHUB_WORKSPACE/gamestream/README.md" "$GITHUB_WORKSPACE/guest-tools/GameStream/LEEME.txt"
+          cp "$GITHUB_WORKSPACE/gamestream/guest/LEEME-WINDOWS.txt" "$GITHUB_WORKSPACE/guest-tools/GameStream/LEEME.txt"
 
           python3 -m py_compile "$GITHUB_WORKSPACE/controller/server.py" "$GITHUB_WORKSPACE/gamestream/host/bridge.py"
           echo "Archivos del proyecto descargados y verificados." \
@@ -302,6 +304,8 @@ jobs:
           sudo cp "$GITHUB_WORKSPACE/controller/index.html" /var/www/html/controller/index.html
           sudo mkdir -p /var/www/html/gaming
           sudo cp "$GITHUB_WORKSPACE/gaming/index.html" /var/www/html/gaming/index.html
+          sudo mkdir -p /var/www/html/gamestream
+          sudo cp "$GITHUB_WORKSPACE/gamestream/web/index.html" /var/www/html/gamestream/index.html
           sudo mkdir -p /var/www/html/gamestream
           sudo cp "$GITHUB_WORKSPACE/gamestream/web/index.html" /var/www/html/gamestream/index.html
           sudo mkdir -p /var/www/html/core
