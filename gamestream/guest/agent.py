@@ -114,7 +114,7 @@ async def run(args):
         "-f", "gdigrab", "-framerate", str(args.fps),
         "-offset_x", str(max(0, left)), "-offset_y", str(max(0, top)),
         "-video_size", f"{width}x{height}", "-i", "desktop",
-        "-vf", f"crop={width}:{height}:{max(0,left)}:{max(0,top)},scale={args.width}:-2",
+        "-vf", f"scale={args.width}:-2",
         "-q:v", str(args.jpeg_quality), "-f", "image2pipe",
         "-vcodec", "mjpeg", "pipe:1"
     ]
