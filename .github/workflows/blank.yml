@@ -37,6 +37,9 @@ jobs:
     timeout-minutes: 358
 
     steps:
+      - name: "Preparar repositorio"
+        uses: actions/checkout@v5
+
       - name: "00 - Validar configuración"
         shell: bash
         env:
