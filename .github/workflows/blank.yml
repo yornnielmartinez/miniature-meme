@@ -1,0 +1,35 @@
+            echo; echo "===== Logs QEMU ====="; tail -100 "$BASE/logs/qemu.log" 2>/dev/null || true
+            echo; echo "===== Logs websockify ====="; tail -50 "$BASE/logs/websockify.log" 2>/dev/null || true
+            echo; echo "===== Logs cloudflared ====="; tail -50 "$BASE/logs/cloudflared.log" 2>/dev/null || true
+          } > "$BASE/art/diagnostico.txt" 2>&1
+
+      - name: "09 - Mantener la sesión activa"
+        if: ${{ !cancelled() && steps.vm.outcome == 'success' && steps.remote.outcome == 'success' }}
+        shell: bash
+        env:
+          DURACION: ${{ inputs.duracion_minutos }}
+        run: |
+          set -euo pipefail
+          MINS="${DURACION:-300}"
+          [[ "$MINS" =~ ^[0-9]+$ ]] || MINS=300
+          (( MINS < 1 )) && MINS=1
+          (( MINS > 350 )) && MINS=350
+          END=$(( $(date +%s) + MINS * 60 ))
+          echo "Sesión activa. Para apagar antes: Actions > ejecución > Cancel workflow."
+          while (( $(date +%s) < END )); do
+            sleep 20
+            kill -0 "$(cat "$BASE/qemu.pid")" 2>/dev/null || { echo "QEMU se detuvo."; tail -80 "$BASE/logs/qemu.log"; exit 1; }
+            kill -0 "$(cat "$BASE/cloudflared.pid")" 2>/dev/null || { echo "Cloudflare Tunnel se detuvo."; exit 1; }
+          done
+          echo "Duración completada. La VM efímera se apagará al terminar el job."
+
+      - name: "10 - Subir diagnósticos (sin ISO ni contraseñas)"
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: maquinaV8-windows7-diagnostico
+          path: |
+            /tmp/maquinaV8/art/**
+            /tmp/maquinaV8/logs/**
+          if-no-files-found: ignore
+          retention-days: 7
