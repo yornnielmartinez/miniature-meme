@@ -256,6 +256,8 @@ jobs:
 
           sudo mkdir -p /var/www/html/controller
           sudo cp "$GITHUB_WORKSPACE/controller/index.html" /var/www/html/controller/index.html
+          sudo mkdir -p /var/www/html/gaming
+          sudo cp "$GITHUB_WORKSPACE/gaming/index.html" /var/www/html/gaming/index.html
           sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
           server {
             listen 127.0.0.1:8081;
@@ -265,6 +267,12 @@ jobs:
 
             location /controller/ {
               alias /var/www/html/controller/;
+              index index.html;
+              add_header Cache-Control "no-store";
+            }
+
+            location /gaming/ {
+              alias /var/www/html/gaming/;
               index index.html;
               add_header Cache-Control "no-store";
             }
@@ -451,7 +459,8 @@ jobs:
           {
             echo "## OptiOS 7 x64 V1.6"
             echo ""
-            echo "- **Escritorio:** ${URL}/vnc.html?autoconnect=true&resize=scale"
+            echo "- **Panel Gaming:** ${URL}/gaming/"
+            echo "- **Escritorio noVNC directo:** ${URL}/vnc.html?autoconnect=true&resize=scale"
             echo "- **Mando móvil:** ${URL}/controller/"
             echo "- **Usuario:** ${ACCESS_USER}"
             echo "- **Contraseña:** la configurada en ACCESS_PASSWORD"
@@ -467,6 +476,8 @@ jobs:
           echo "======================================"
           echo "OPTiOS 7 x64 V1.6"
           echo "======================================"
+          echo "Panel Gaming:"
+          echo "$(cat "$BASE/url.txt")/gaming/"
           echo "URL escritorio:"
           echo "$(cat "$BASE/url.txt")/vnc.html?autoconnect=true&resize=scale"
           echo "Mando móvil:"
