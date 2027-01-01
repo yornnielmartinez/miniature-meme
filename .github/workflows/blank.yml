@@ -251,6 +251,42 @@ jobs:
             /etc/nginx/sites-available/maquinaV8 \
             /etc/nginx/sites-enabled/maquinaV8
 
+          sudo mkdir -p /var/www/html/controller
+          sudo cp "$GITHUB_WORKSPACE/controller/index.html" /var/www/html/controller/index.html
+          sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
+          server {
+            listen 127.0.0.1:8081;
+            server_name _;
+            auth_basic "maquinaV8";
+            auth_basic_user_file /etc/nginx/.htpasswd;
+
+            location /controller/ {
+              alias /var/www/html/controller/;
+              index index.html;
+              add_header Cache-Control "no-store";
+            }
+
+            location /controller-ws/ {
+              proxy_pass http://127.0.0.1:8766/;
+              proxy_http_version 1.1;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_read_timeout 3600s;
+              proxy_buffering off;
+            }
+
+            location / {
+              proxy_pass http://127.0.0.1:6080;
+              proxy_http_version 1.1;
+              proxy_set_header Host $host;
+              proxy_set_header Upgrade $http_upgrade;
+              proxy_set_header Connection "upgrade";
+              proxy_read_timeout 3600s;
+              proxy_buffering off;
+            }
+          }
+          NGINX
+
           sudo nginx -t
           sudo systemctl restart nginx
 
@@ -284,6 +320,7 @@ jobs:
 
           nohup qemu-system-x86_64 \
             "${KVM_ARGS[@]}" \
+            -qmp tcp:127.0.0.1:4444,server=on,wait=off \
             -machine pc \
             -m "$RAM_MB" \
             -smp 2 \
@@ -308,6 +345,26 @@ jobs:
           fi
 
           echo "QEMU iniciado correctamente."
+
+          "$BASE/venv/bin/pip" install --disable-pip-version-check "websockets==12.0"
+
+          nohup "$BASE/venv/bin/python" "$GITHUB_WORKSPACE/controller/server.py" \
+            > "$BASE/logs/controller.log" 2>&1 &
+          echo $! > "$BASE/controller.pid"
+
+          CONTROLLER_READY=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/controller/ >/dev/null 2>&1; then
+              CONTROLLER_READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$CONTROLLER_READY" != "1" ]]; then
+            echo "::error::No se pudo iniciar el puente del mando."
+            cat "$BASE/logs/controller.log"
+            exit 1
+          fi
 
       - name: "06 - Iniciar noVNC y Cloudflare"
         id: remote
@@ -386,6 +443,7 @@ jobs:
             echo "## OptiOS 7 x64 V1.6"
             echo ""
             echo "- **Escritorio:** ${URL}/vnc.html?autoconnect=true&resize=scale"
+            echo "- **Mando móvil:** ${URL}/controller/"
             echo "- **Usuario:** ${ACCESS_USER}"
             echo "- **Contraseña:** la configurada en ACCESS_PASSWORD"
             echo "- **Resolución inicial:** ${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}"
@@ -400,8 +458,10 @@ jobs:
           echo "======================================"
           echo "OPTiOS 7 x64 V1.6"
           echo "======================================"
-          echo "URL:"
+          echo "URL escritorio:"
           echo "$(cat "$BASE/url.txt")/vnc.html?autoconnect=true&resize=scale"
+          echo "Mando móvil:"
+          echo "$(cat "$BASE/url.txt")/controller/"
           echo "Usuario: $ACCESS_USER"
           echo "Contraseña: la configurada en ACCESS_PASSWORD"
           echo "======================================"
@@ -441,6 +501,9 @@ jobs:
             tail -50 "$BASE/logs/websockify.log" 2>/dev/null || true
 
             echo "===== CLOUDFLARE LOG ====="
+            echo "===== CONTROLLER LOG ====="
+            tail -80 "$BASE/logs/controller.log" 2>/dev/null || true
+
             tail -50 "$BASE/logs/cloudflared.log" 2>/dev/null || true
 
           } > "$BASE/art/diagnostico.txt" 2>&1
