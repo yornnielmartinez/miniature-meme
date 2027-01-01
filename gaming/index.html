@@ -68,6 +68,37 @@ function connect(){
 }
 document.getElementById('focus').addEventListener('click',()=>{if(rfb){rfb.focus();state('Teclado y ratón enfocados','#54d6a0')}});
 screen.addEventListener('pointerdown',()=>{if(rfb)rfb.focus()});
+
+// Compatibilidad con navegadores Android que emiten pointermove pero omiten
+// mousemove para ratones USB. Convertimos el movimiento físico en el evento
+// que noVNC espera, sin duplicar el mousemove nativo cuando sí existe.
+let lastPointerMove = { time: 0, x: -1, y: -1 };
+screen.addEventListener('pointermove', event => {
+ if (event.pointerType !== 'mouse') return;
+ lastPointerMove = { time: performance.now(), x: event.clientX, y: event.clientY };
+ const canvas = screen.querySelector('canvas');
+ if (!canvas) return;
+ const synthetic = new MouseEvent('mousemove', {
+  bubbles: true, cancelable: true, view: window,
+  clientX: event.clientX, clientY: event.clientY,
+  screenX: event.screenX, screenY: event.screenY,
+  buttons: event.buttons, button: event.button,
+  ctrlKey: event.ctrlKey, shiftKey: event.shiftKey,
+  altKey: event.altKey, metaKey: event.metaKey
+ });
+ Object.defineProperty(synthetic, '__optiOSPointerFallback', { value: true });
+ canvas.dispatchEvent(synthetic);
+}, true);
+
+// Si el navegador también genera mousemove, evitamos que noVNC reciba dos
+// movimientos por cada evento del mismo desplazamiento físico.
+screen.addEventListener('mousemove', event => {
+ if (event.__optiOSPointerFallback) return;
+ const recent = performance.now() - lastPointerMove.time < 40;
+ const samePosition = Math.abs(event.clientX - lastPointerMove.x) < 2 &&
+                      Math.abs(event.clientY - lastPointerMove.y) < 2;
+ if (recent && samePosition) event.stopImmediatePropagation();
+}, true);
 document.getElementById('ctrlaltdel').addEventListener('click',()=>{if(rfb){rfb.sendCtrlAltDel();rfb.focus()}});
 document.getElementById('full').addEventListener('click',()=>document.getElementById('viewer').requestFullscreen?.());
 document.getElementById('reload').addEventListener('click',connect);
