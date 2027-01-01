@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101827"><title>OptiOS Gaming Controller</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#203653,#0b1220 65%);color:#eef5ff;font:16px system-ui,sans-serif;min-height:100vh;touch-action:none}
+header{padding:18px 20px;text-align:center}h1{margin:0;font-size:22px}p{color:#aebdd1;margin:6px 0}
+.status{font-size:13px;padding:7px 12px;border:1px solid #40516b;border-radius:20px;display:inline-block;margin-top:8px}
+main{max-width:850px;margin:auto;padding:10px 16px 28px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{background:#172338;border:1px solid #31445f;border-radius:18px;padding:16px;box-shadow:0 12px 35px #0005}
+h2{font-size:15px;color:#9fc4ff;margin:0 0 14px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:7px;justify-content:center}
+button{border:1px solid #506b91;background:linear-gradient(#304968,#20334e);color:white;border-radius:15px;font-weight:700;font-size:19px;box-shadow:0 4px 0 #101b2a;touch-action:none;user-select:none}
+button:active,.active{transform:translateY(3px);box-shadow:0 1px 0 #101b2a;background:#3979b9}
+.empty{visibility:hidden}.actions{display:grid;grid-template-columns:repeat(2,66px);gap:12px;justify-content:center}
+.actions button{height:66px;border-radius:50%}.wide{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}.wide button{font-size:14px;padding:12px 16px}
+.note{font-size:12px;line-height:1.5;color:#9aabc1;margin-top:14px}
+@media(max-width:560px){main{grid-template-columns:1fr}.pad{grid-template-columns:repeat(3,70px);grid-template-rows:repeat(3,70px)}}
+</style></head>
+<body>
+<header><h1>OptiOS Gaming</h1><p>Control táctil y mando del navegador</p><span id="status" class="status">Conectando…</span></header>
+<main>
+<section class="panel"><h2>MOVIMIENTO</h2><div class="pad">
+<button class="empty"> </button><button data-key="up">▲</button><button class="empty"> </button>
+<button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button>
+<button class="empty"> </button><button data-key="shift">⇧</button><button class="empty"> </button>
+</div><div class="wide"><button data-key="w">W</button><button data-key="a">A</button><button data-key="s">S</button><button data-key="d">D</button></div></section>
+<section class="panel"><h2>ACCIONES</h2><div class="actions">
+<button data-key="space">A</button><button data-key="e">B</button>
+<button data-key="q">X</button><button data-key="f">Y</button>
+<button data-key="enter">START</button><button data-key="esc">BACK</button>
+</div><div class="wide"><button data-key="ctrl">CTRL</button><button data-key="tab">TAB</button><button data-key="1">1</button><button data-key="2">2</button></div>
+<p class="note">Mantén pulsado un botón para mantener la tecla activa. También puedes conectar un mando Bluetooth al teléfono y usar la API Gamepad del navegador si está disponible. Este puente convierte los botones en teclas; no pasa un dispositivo USB físico a Windows.</p></section>
+</main>
+<script>
+(() => {
+ const status=document.getElementById('status');
+ const active=new Set(); let socket; let lastSent='';
+ const keyMap={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'w',a:'a',s:'s',d:'d',' ':'space',Enter:'enter',Escape:'esc',Shift:'shift',Control:'ctrl',e:'e',q:'q',f:'f',Tab:'tab'};
+ function connect(){
+  const scheme=location.protocol==='https:'?'wss:':'ws:';
+  socket=new WebSocket(scheme+'//'+location.host+'/controller-ws/');
+  socket.onopen=()=>{status.textContent='Conectado';status.style.borderColor='#39bd83';send()};
+  socket.onclose=()=>{status.textContent='Desconectado · reconectando';status.style.borderColor='#d88b55';setTimeout(connect,1800)};
+  socket.onerror=()=>socket.close();
+ }
+ function send(){if(socket&&socket.readyState===1){const keys=[...active].sort();const s=JSON.stringify({keys});if(s!==lastSent){socket.send(s);lastSent=s}}}
+ function add(k){if(k){active.add(k);send()}} function remove(k){if(k){active.delete(k);send()}}
+ document.querySelectorAll('[data-key]').forEach(b=>{
+  const k=b.dataset.key;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('active');b.setPointerCapture(e.pointerId);add(k)});
+  const end=e=>{e.preventDefault();b.classList.remove('active');remove(k)};
+  b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);b.addEventListener('lostpointercapture',end);
+ });
+ window.addEventListener('keydown',e=>{const k=keyMap[e.key];if(k){e.preventDefault();add(k)}});
+ window.addEventListener('keyup',e=>{const k=keyMap[e.key];if(k){e.preventDefault();remove(k)}});
+ window.addEventListener('blur',()=>{active.clear();send()});
+ function pollGamepad(){
+  const pads=navigator.getGamepads?navigator.getGamepads():[];
+  const p=[...pads].find(x=>x);
+  if(p){
+   const map=['space','e','q','f','shift','ctrl','1','2','enter','esc'];
+   p.buttons.forEach((b,i)=>{if(map[i]){if(b.pressed)add(map[i]);else remove(map[i])}});
+   const x=p.axes[0]||0,y=p.axes[1]||0;
+   if(x<-.45)add('left');else remove('left');if(x>.45)add('right');else remove('right');
+   if(y<-.45)add('up');else remove('up');if(y>.45)add('down');else remove('down');
+  }
+  requestAnimationFrame(pollGamepad);
+ }
+ connect(); pollGamepad();
+})();
+</script></body></html>
