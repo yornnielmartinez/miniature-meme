@@ -1,11 +1,12 @@
 {
   "games": [
     {
-      "id": "ejemplo",
-      "name": "Juego de ejemplo",
-      "window_title": "CAMBIA ESTE TEXTO POR EL TITULO DE LA VENTANA",
-      "executable": "",
-      "working_directory": ""
+      "id": "mi-juego",
+      "name": "Mi juego",
+      "window_title": "ESCRIBE PARTE DEL TITULO DE LA VENTANA",
+      "process_name": "juego.exe",
+      "executable": "C:\\Games\\MiJuego\\juego.exe",
+      "working_directory": "C:\\Games\\MiJuego"
     }
   ]
 }
