@@ -37,13 +37,6 @@ jobs:
     timeout-minutes: 358
 
     steps:
-      - name: "Preparar repositorio"
-        uses: actions/checkout@v5
-        with:
-          ref: main
-          fetch-depth: 1
-          persist-credentials: false
-
       - name: "00 - Validar configuración"
         shell: bash
         env:
@@ -102,6 +95,37 @@ jobs:
 
           nginx -v 2>&1 \
             | tee "$BASE/art/nginx-version.txt"
+
+      - name: "01B - Descargar archivos del proyecto sin Git"
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$GITHUB_WORKSPACE/controller" \
+                   "$GITHUB_WORKSPACE/gaming" \
+                   "$GITHUB_WORKSPACE/guest-tools"
+
+          RAW="https://raw.githubusercontent.com/yornnielmartinez/miniature-meme/main"
+
+          download() {
+            local source="$1"
+            local destination="$2"
+            echo "Descargando $source..."
+            curl --fail --location --silent --show-error \
+              --retry 4 --retry-delay 2 --connect-timeout 15 \
+              "$RAW/$source" -o "$GITHUB_WORKSPACE/$destination"
+            test -s "$GITHUB_WORKSPACE/$destination"
+          }
+
+          download "controller/server.py" "controller/server.py"
+          download "controller/index.html" "controller/index.html"
+          download "gaming/index.html" "gaming/index.html"
+          download "guest-tools/OptiOS-Gaming-Input.cmd" "guest-tools/OptiOS-Gaming-Input.cmd"
+          download "guest-tools/LEEME.txt" "guest-tools/LEEME.txt"
+
+          python3 -m py_compile "$GITHUB_WORKSPACE/controller/server.py"
+          echo "Archivos del proyecto descargados y verificados." \
+            | tee "$BASE/art/project-assets.txt"
 
       - name: "02 - Descargar OptiOS desde Google Drive"
         shell: bash
