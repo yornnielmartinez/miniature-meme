@@ -39,6 +39,10 @@ jobs:
     steps:
       - name: "Preparar repositorio"
         uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: "00 - Validar configuración"
         shell: bash
@@ -510,6 +514,10 @@ jobs:
         shell: bash
         run: |
           set +e
+
+          # El paso también se ejecuta si checkout falla; prepara el directorio
+          # para que el diagnóstico y la carga del artefacto no oculten el error real.
+          mkdir -p "$BASE/logs" "$BASE/art"
 
           {
             echo "===== QEMU ====="
