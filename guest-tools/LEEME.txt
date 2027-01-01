@@ -1,0 +1,16 @@
+OPTIOS GAMING - TECLADO Y RATON
+
+1. Arranca OptiOS.
+2. Abre "Equipo" y entra en la unidad de CD llamada OPTIOS_TOOLS.
+3. Ejecuta OptiOS-Gaming-Input.cmd.
+4. Acepta los cambios y deja que termine.
+5. Si Windows no actualiza el movimiento inmediatamente, cierra y vuelve a abrir la sesion.
+
+El script desactiva la aceleracion del puntero y coloca una velocidad neutra.
+No instala controladores de terceros ni modifica la configuracion de otros usuarios.
+
+NOTA:
+El teclado y el raton conectados al televisor se capturan primero en el navegador
+que abre el escritorio remoto. Haz clic en "Activar teclado y raton" en el panel,
+y luego dentro del escritorio de Windows. La TV debe permitir que su navegador
+entregue los eventos de teclado y raton a la pagina.
