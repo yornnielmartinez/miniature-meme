@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090f1c"><title>OptiOS Gaming Remote</title>
+<style>
+:root{color-scheme:dark;--bg:#090f1c;--panel:#111c2d;--panel2:#16243a;--line:#263b57;--blue:#59a9ff;--muted:#92a5bf;--green:#54d6a0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -25%,#203c60 0,transparent 55%),var(--bg);color:#edf5ff;font:14px Inter,system-ui,Segoe UI,sans-serif;min-height:100vh}
+.top{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid #26364c;background:#0b1422ed;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.4px}.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#59a9ff,#8168ed);display:grid;place-items:center;font-size:18px;box-shadow:0 5px 20px #397fd855}
+.status{color:var(--green);display:flex;align-items:center;gap:8px;font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 12px var(--green)}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;max-width:1600px;margin:auto;padding:20px}
+.side,.card{background:linear-gradient(180deg,#142238,#101a2a);border:1px solid var(--line);border-radius:16px}
+.side{padding:17px;height:max-content;position:sticky;top:84px}.section{font-size:10px;color:#7188a5;font-weight:800;letter-spacing:1.5px;margin:5px 8px 12px}
+.nav{display:flex;align-items:center;gap:11px;padding:12px 11px;border-radius:10px;color:#b9c9dd;text-decoration:none;margin:3px 0}.nav.active,.nav:hover{background:#203957;color:#fff}.nav b{font-size:16px;width:18px;text-align:center}
+.side .tip{margin-top:22px;border-top:1px solid var(--line);padding:14px 6px 0;color:var(--muted);font-size:12px;line-height:1.55}
+main{min-width:0}.heading{display:flex;justify-content:space-between;align-items:flex-end;margin:4px 2px 16px;gap:12px}.heading h1{font-size:23px;margin:0 0 5px}.sub{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{background:#1b304a;border:1px solid #345274;color:#eaf4ff;padding:10px 13px;border-radius:9px;text-decoration:none;font-weight:650;font-size:12px;cursor:pointer}.btn.primary{background:linear-gradient(120deg,#2777c8,#5659b9);border-color:#538bd0}
+.screen{overflow:hidden}.screenhead{height:49px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);color:#b8c8dc;font-size:12px}
+.viewer{background:#05080e;position:relative;min-height:440px;display:grid;place-items:center}.viewer iframe{border:0;width:100%;height:min(76vh,850px);min-height:440px;background:#05080e}.placeholder{position:absolute;text-align:center;pointer-events:none;color:#8195af;display:none}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}.tile{padding:15px}.tile .ico{font-size:20px;margin-bottom:10px}.tile strong{display:block;font-size:13px;margin-bottom:5px}.tile p{color:var(--muted);font-size:11px;line-height:1.5;margin:0 0 12px}.tile a{color:#80bdff;text-decoration:none;font-size:12px;font-weight:700}
+.footer{color:#7287a2;text-align:center;font-size:11px;padding:18px}
+@media(max-width:850px){.layout{grid-template-columns:1fr;padding:12px}.side{position:static;display:flex;align-items:center;gap:4px;overflow:auto;padding:8px}.side .section,.side .tip{display:none}.nav{white-space:nowrap;margin:0;padding:10px}.tiles{grid-template-columns:1fr 1fr}.heading{align-items:flex-start;flex-direction:column}.viewer iframe{min-height:380px;height:68vh}}
+@media(max-width:520px){.top{padding:0 13px}.layout{padding:9px}.tiles{grid-template-columns:1fr}.viewer iframe{min-height:320px}.heading h1{font-size:20px}}
+</style></head>
+<body>
+<header class="top"><div class="brand"><span class="logo">◈</span><span>OptiOS <span style="color:#75b8ff">GAMING</span></span></div><div class="status"><span class="dot"></span> Panel remoto activo</div></header>
+<div class="layout">
+<aside class="side"><div class="section">CENTRO DE CONTROL</div>
+<a class="nav active" href="#desktop"><b>▣</b> Escritorio</a><a class="nav" href="/controller/"><b>⌘</b> Mando móvil</a><a class="nav" href="#tools"><b>⚙</b> Herramientas</a>
+<div class="tip">La sesión se ejecuta en una máquina virtual temporal. Guarda tus archivos fuera de la VM antes de finalizar.</div></aside>
+<main>
+<div class="heading"><div><h1>Escritorio remoto</h1><div class="sub">OptiOS 7 x64 · QEMU · noVNC</div></div>
+<div class="actions"><button class="btn" id="reload">↻ Recargar</button><button class="btn primary" id="full">⛶ Pantalla completa</button></div></div>
+<section class="card screen" id="desktop"><div class="screenhead"><span>● SESIÓN DE WINDOWS</span><span>VNC · 1280 × 720</span></div>
+<div class="viewer" id="viewer"><iframe id="vnc" title="Escritorio Windows en noVNC" src="/vnc.html?autoconnect=true&resize=scale&view_only=false&show_dot=true"></iframe></div></section>
+<section class="tiles" id="tools">
+<article class="card tile"><div class="ico">🎮</div><strong>Control desde teléfono</strong><p>Abre el mando táctil desde tu móvil o utiliza un gamepad compatible con el navegador.</p><a href="/controller/">Abrir mando →</a></article>
+<article class="card tile"><div class="ico">⛶</div><strong>Pantalla completa</strong><p>Amplía el escritorio remoto para aprovechar toda la pantalla disponible.</p><a href="#" id="full2">Activar pantalla completa →</a></article>
+<article class="card tile"><div class="ico">↻</div><strong>Reconectar escritorio</strong><p>Vuelve a cargar el cliente noVNC si la vista remota deja de responder.</p><a href="#" id="reload2">Reconectar →</a></article>
+</section>
+<div class="footer">OptiOS Gaming Remote · Interfaz personalizada sobre noVNC</div>
+</main></div>
+<script>
+const frame=document.getElementById('vnc');
+function reload(){frame.src='/vnc.html?autoconnect=true&resize=scale&view_only=false&show_dot=true'}
+function full(){const target=document.getElementById('viewer');if(target.requestFullscreen)target.requestFullscreen();else if(frame.requestFullscreen)frame.requestFullscreen()}
+document.getElementById('reload').onclick=reload;document.getElementById('reload2').onclick=e=>{e.preventDefault();reload()};
+document.getElementById('full').onclick=full;document.getElementById('full2').onclick=e=>{e.preventDefault();full()};
+</script></body></html>
