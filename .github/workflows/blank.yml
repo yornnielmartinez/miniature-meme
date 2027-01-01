@@ -103,7 +103,11 @@ jobs:
 
           mkdir -p "$GITHUB_WORKSPACE/controller" \
                    "$GITHUB_WORKSPACE/gaming" \
-                   "$GITHUB_WORKSPACE/guest-tools"
+                   "$GITHUB_WORKSPACE/guest-tools" \
+                   "$GITHUB_WORKSPACE/guest-tools/GameStream" \
+                   "$GITHUB_WORKSPACE/gamestream/host" \
+                   "$GITHUB_WORKSPACE/gamestream/guest" \
+                   "$GITHUB_WORKSPACE/gamestream/web"
 
           RAW="https://raw.githubusercontent.com/yornnielmartinez/miniature-meme/gamestream-foundation"
 
