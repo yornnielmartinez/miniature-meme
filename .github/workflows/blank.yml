@@ -310,8 +310,6 @@ jobs:
           sudo cp "$GITHUB_WORKSPACE/gaming/index.html" /var/www/html/gaming/index.html
           sudo mkdir -p /var/www/html/gamestream
           sudo cp "$GITHUB_WORKSPACE/gamestream/web/index.html" /var/www/html/gamestream/index.html
-          sudo mkdir -p /var/www/html/gamestream
-          sudo cp "$GITHUB_WORKSPACE/gamestream/web/index.html" /var/www/html/gamestream/index.html
           sudo mkdir -p /var/www/html/core
           sudo cp -a /usr/share/novnc/core/. /var/www/html/core/
           sudo tee /etc/nginx/sites-available/maquinaV8 >/dev/null <<'NGINX'
@@ -551,7 +549,7 @@ jobs:
           {
             echo "## OptiOS 7 x64 V1.6"
             echo ""
-            echo "- **GameStream Center:** ${URL}/gamestream/"\n            echo "- **GameStream WebSocket:** ${URL/https:/wss:}/stream/viewer"\n            echo "- **GameStream token:** configurado en el secreto GAMESTREAM_TOKEN (no se imprime)."\n            echo "- **Agente Windows:** unidad OPTIOS_TOOLS > GameStream > INICIAR-GAMESTREAM.cmd (requiere Python 3.8 y FFmpeg compatibles instalados en Windows)."\n            echo "- **GameStream Center:** ${URL}/gamestream/"
+            echo "- **GameStream Center:** ${URL}/gamestream/"
             echo "- **GameStream WebSocket:** ${URL/https:/wss:}/stream/viewer"
             echo "- **GameStream token:** configurado en el secreto GAMESTREAM_TOKEN (no se imprime)."
             echo "- **Agente Windows:** unidad OPTIOS_TOOLS > GameStream > INICIAR-GAMESTREAM.cmd."
