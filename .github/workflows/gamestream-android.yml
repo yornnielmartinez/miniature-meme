@@ -1,4 +1,4 @@
-name: GameStream Center Android APK
+name: GameStream Center Android APK (fixed checkout)
 
 on:
   workflow_dispatch:
