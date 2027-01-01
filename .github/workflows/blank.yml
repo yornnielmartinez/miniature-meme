@@ -392,7 +392,7 @@ jobs:
             -drive file="$BASE/optiostools.iso",media=cdrom,readonly=on,if=ide,index=3 \
             -boot order=d,menu=on \
             -rtc base=localtime \
-            -vnc 127.0.0.1:1,lossy=on,quality=5 \
+            -vnc 127.0.0.1:1 \
             > "$BASE/logs/qemu.log" 2>&1 &
 
           echo $! > "$BASE/qemu.pid"
