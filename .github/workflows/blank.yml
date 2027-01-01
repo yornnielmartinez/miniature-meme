@@ -295,7 +295,7 @@ jobs:
             auth_basic "maquinaV8";
             auth_basic_user_file /etc/nginx/.htpasswd;
 
-            location /gamestream/ {\n              alias /var/www/html/gamestream/;\n              index index.html;\n              add_header Cache-Control "no-store";\n            }\n\n            location /stream/ {\n              proxy_pass http://127.0.0.1:8767/;\n              proxy_http_version 1.1;\n              proxy_set_header Upgrade $http_upgrade;\n              proxy_set_header Connection "upgrade";\n              proxy_read_timeout 3600s;\n              proxy_buffering off;\n            }\n\n            location /controller/ {
+            location /gamestream/ {\n              alias /var/www/html/gamestream/;\n              index index.html;\n              add_header Cache-Control "no-store";\n            }\n\n            location /stream/ {\n              auth_basic off;\n              proxy_pass http://127.0.0.1:8767/;\n              proxy_http_version 1.1;\n              proxy_set_header Upgrade $http_upgrade;\n              proxy_set_header Connection "upgrade";\n              proxy_read_timeout 3600s;\n              proxy_buffering off;\n            }\n\n            location /controller/ {
               alias /var/www/html/controller/;
               index index.html;
               add_header Cache-Control "no-store";
@@ -505,7 +505,7 @@ jobs:
           {
             echo "## OptiOS 7 x64 V1.6"
             echo ""
-            echo "- **GameStream Center:** ${URL}/gamestream/"\n            echo "- **GameStream WebSocket:** ${URL/https:/wss:}/stream/viewer"\n            echo "- **GameStream token:** configurado en el secreto GAMESTREAM_TOKEN (no se imprime)."\n            echo "- **Panel Gaming:** ${URL}/gaming/"
+            echo "- **GameStream Center:** ${URL}/gamestream/"\n            echo "- **GameStream WebSocket:** ${URL/https:/wss:}/stream/viewer"\n            echo "- **GameStream token:** configurado en el secreto GAMESTREAM_TOKEN (no se imprime)."\n            echo "- **Agente Windows:** unidad OPTIOS_TOOLS > GameStream > INICIAR-GAMESTREAM.cmd (requiere Python 3.8 y FFmpeg compatibles instalados en Windows)."\n            echo "- **Panel Gaming:** ${URL}/gaming/"
             echo "- **Escritorio noVNC directo:** ${URL}/vnc.html?autoconnect=true&resize=scale"
             echo "- **Mando móvil:** ${URL}/controller/"
             echo "- **Usuario:** ${ACCESS_USER}"
@@ -522,7 +522,7 @@ jobs:
           echo "======================================"
           echo "OPTiOS 7 x64 V1.6"
           echo "======================================"
-          echo "GameStream Center: $(cat "$BASE/url.txt")/gamestream/"\n          echo "GameStream WebSocket: $(cat "$BASE/url.txt" | sed "s#^https:#wss:#")/stream/viewer"\n          echo "Panel Gaming:"
+          echo "GameStream Center: $(cat "$BASE/url.txt")/gamestream/"\n          echo "GameStream WebSocket: $(cat "$BASE/url.txt" | sed "s#^https:#wss:#")/stream/viewer"\n          echo "Agente Windows: unidad OPTIOS_TOOLS > GameStream (requiere Python 3.8 y FFmpeg instalados)."\n          echo "Panel Gaming:"
           echo "$(cat "$BASE/url.txt")/gaming/"
           echo "URL escritorio:"
           echo "$(cat "$BASE/url.txt")/vnc.html?autoconnect=true&resize=scale"
@@ -571,7 +571,7 @@ jobs:
             tail -50 "$BASE/logs/websockify.log" 2>/dev/null || true
 
             echo "===== CLOUDFLARE LOG ====="
-            echo "===== GAMESTREAM BRIDGE LOG ====="\n            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true\n            echo "===== CONTROLLER LOG ====="
+            echo "===== GAMESTREAM BRIDGE LOG ====="\n            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true\n            tail -80 "$BASE/logs/gamestream-bridge.log" 2>/dev/null || true\n            echo "===== CONTROLLER LOG ====="
             tail -80 "$BASE/logs/controller.log" 2>/dev/null || true
 
             tail -50 "$BASE/logs/cloudflared.log" 2>/dev/null || true
