@@ -26,6 +26,13 @@ main{min-width:0}.heading{display:flex;justify-content:space-between;align-items
 .footer{color:#7287a2;text-align:center;font-size:11px;padding:18px}
 @media(max-width:850px){.layout{grid-template-columns:1fr;padding:11px}.side{position:static;display:flex;gap:4px;overflow:auto;padding:8px}.side .section,.side .tip{display:none}.nav{white-space:nowrap;margin:0;padding:10px}.heading{align-items:flex-start;flex-direction:column}.viewer{height:68vh;min-height:360px}.tiles{grid-template-columns:1fr 1fr}}
 @media(max-width:520px){.top{padding:0 12px}.layout{padding:8px}.viewer{height:62vh;min-height:320px}.tiles{grid-template-columns:1fr}.heading h1{font-size:20px}.btn{padding:10px}}
+
+#virtualMouse{position:absolute;right:14px;bottom:14px;z-index:8;font:13px system-ui,sans-serif}
+#vmToggle,#vmPad button{background:#19395b;color:#fff;border:1px solid #6b9ed1;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer;touch-action:manipulation}
+#vmPad{width:min(290px,calc(100vw - 32px));margin-top:8px;padding:12px;background:#101d30;border:1px solid #6b9ed1;border-radius:14px;box-shadow:0 8px 30px #0009}
+#vmPad[hidden]{display:none}.vmTop,.vmRow{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:9px}.vmTop{justify-content:space-between}.vmHelp{font-size:11px;line-height:1.5;color:#c4d5e9;margin-bottom:12px}.vmRow button{min-width:54px;min-height:44px}.vmRow button[data-vm$="click"]{font-size:11px;min-width:110px}
+#vmClose{min-width:34px!important;min-height:30px!important;padding:4px!important}
+
 </style>
 </head>
 <body>
@@ -38,7 +45,18 @@ main{min-width:0}.heading{display:flex;justify-content:space-between;align-items
 <div class="heading"><div><h1>Escritorio remoto</h1><div class="sub">OptiOS 7 x64 · QEMU · noVNC · modo TV</div></div>
 <div class="actions"><button class="btn primary" id="focus">⌨ Activar teclado y ratón</button><button class="btn" id="ctrlaltdel">Ctrl + Alt + Del</button><button class="btn" id="full">⛶ Pantalla completa</button><button class="btn" id="reload">↻ Reconectar</button></div></div>
 <section class="card screen" id="desktop"><div class="screenhead"><span>● SESIÓN DE WINDOWS</span><span id="screenInfo">Ratón absoluto · teclado activo al enfocar</span></div>
-<div class="viewer" id="viewer"><div id="screen" tabindex="0" aria-label="Escritorio remoto de Windows"></div><div id="overlay" class="overlay"><div><strong>Conectando con OptiOS…</strong><span>Preparando teclado, ratón y pantalla.</span></div></div></div></section>
+<div class="viewer" id="viewer"><div id="screen" tabindex="0" aria-label="Escritorio remoto de Windows"></div><div id="overlay" class="overlay"><div><strong>Conectando con OptiOS…</strong><span>Preparando teclado, ratón y pantalla.</span></div></div></div>
+<div id="virtualMouse" aria-label="Mouse virtual">
+ <button type="button" id="vmToggle" title="Activar mouse virtual">🖱 Mouse virtual</button>
+ <div id="vmPad" hidden>
+  <div class="vmTop"><strong>Mouse virtual</strong><button type="button" id="vmClose">×</button></div>
+  <div class="vmHelp">Flechas: mover · Enter: clic · Menú: clic derecho · Mantén pulsada una flecha para moverte continuamente.</div>
+  <div class="vmRow"><button type="button" data-vm="up">▲</button></div>
+  <div class="vmRow"><button type="button" data-vm="left">◀</button><button type="button" data-vm="down">▼</button><button type="button" data-vm="right">▶</button></div>
+  <div class="vmRow"><button type="button" data-vm="leftclick">Clic izquierdo</button><button type="button" data-vm="rightclick">Clic derecho</button></div>
+ </div>
+</div>
+</section>
 <section class="tiles">
 <article class="card tile"><strong>🎮 Control desde teléfono</strong><p>Abre los controles táctiles en otro dispositivo.</p><a href="/controller/">Abrir mando →</a></article>
 <article class="card tile"><strong>🖱️ Sensibilidad del ratón</strong><p>El paquete de herramientas de Windows desactiva la aceleración y configura una velocidad neutra.</p><a href="#" id="mouseHelp">Ver instrucciones →</a></article>
@@ -104,6 +122,60 @@ document.getElementById('full').addEventListener('click',()=>document.getElement
 document.getElementById('reload').addEventListener('click',connect);
 document.getElementById('mouseHelp').addEventListener('click',e=>{e.preventDefault();alert('En Windows abre Equipo > unidad OPTIOS_TOOLS y ejecuta OptiOS-Gaming-Input.cmd. Reinicia la sesión si Windows no actualiza la sensibilidad.')});
 document.getElementById('quality').addEventListener('click',e=>{e.preventDefault();if(rfb){rfb.qualityLevel=4;rfb.compressionLevel=0;state('Modo fluido · mayor uso de red','#54d6a0')}});
+
+const vmPad=document.getElementById('vmPad');
+const vmToggle=document.getElementById('vmToggle');
+let vmX=0.5,vmY=0.5,vmTimer=null,vmKeyHeld=null;
+function vmMove(dx,dy){
+ if(!rfb||!rfb._rfb_connection_state||rfb._rfb_connection_state!=='connected')return;
+ const rect=screen.getBoundingClientRect();
+ vmX=Math.max(0,Math.min(1,vmX+dx/rect.width));
+ vmY=Math.max(0,Math.min(1,vmY+dy/rect.height));
+ const x=Math.round(vmX*rect.width),y=Math.round(vmY*rect.height);
+ const ev=new MouseEvent('mousemove',{bubbles:true,cancelable:true,view:window,clientX:rect.left+x,clientY:rect.top+y,buttons:0});
+ const target=screen.querySelector('canvas')||screen;
+ target.dispatchEvent(ev);
+ // Send an absolute VNC pointer event through noVNC's public input path.
+ const canvas=screen.querySelector('canvas');
+ if(canvas){
+  const move=new MouseEvent('mousemove',{bubbles:true,clientX:rect.left+x,clientY:rect.top+y});
+  canvas.dispatchEvent(move);
+ }
+}
+function vmClick(button){
+ if(!rfb||!rfb._rfb_connection_state||rfb._rfb_connection_state!=='connected')return;
+ const rect=screen.getBoundingClientRect(),x=rect.left+vmX*rect.width,y=rect.top+vmY*rect.height;
+ const target=screen.querySelector('canvas')||screen;
+ target.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button,buttons:button===0?1:2,clientX:x,clientY:y}));
+ target.dispatchEvent(new MouseEvent('mouseup',{bubbles:true,button,buttons:0,clientX:x,clientY:y}));
+}
+function vmStep(key){
+ const d=key==='up'?[0,-18]:key==='down'?[0,18]:key==='left'?[-18,0]:[18,0];
+ vmMove(d[0],d[1]);
+}
+function vmStart(key){
+ vmStop();vmKeyHeld=key;vmStep(key);vmTimer=setInterval(()=>vmStep(key),35);
+}
+function vmStop(){if(vmTimer)clearInterval(vmTimer);vmTimer=null;vmKeyHeld=null}
+vmToggle.addEventListener('click',()=>{vmPad.hidden=!vmPad.hidden; if(!vmPad.hidden)state('Mouse virtual activado · usa las flechas','#54d6a0')});
+document.getElementById('vmClose').addEventListener('click',()=>{vmStop();vmPad.hidden=true});
+document.querySelectorAll('[data-vm]').forEach(b=>{
+ const k=b.dataset.vm;
+ if(k==='leftclick'||k==='rightclick'){b.addEventListener('click',()=>vmClick(k==='leftclick'?0:2));return}
+ b.addEventListener('pointerdown',e=>{e.preventDefault();vmStart(k)});
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,vmStop);
+});
+window.addEventListener('keydown',e=>{
+ if(vmPad.hidden)return;
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();const k=e.key.slice(5).toLowerCase();if(vmKeyHeld!==k)vmStart(k);
+ }else if(e.key==='Enter'){e.preventDefault();vmClick(0)}
+ else if(e.key==='ContextMenu'){e.preventDefault();vmClick(2)}
+});
+window.addEventListener('keyup',e=>{
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();vmStop()}
+});
+
 window.addEventListener('beforeunload',()=>rfb?.disconnect());connect();
 </script>
 </body></html>
